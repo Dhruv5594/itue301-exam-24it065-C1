@@ -22,22 +22,15 @@ export default function LoginPage() {
     }
   }, [token, role, navigate]);
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const performLogin = async (loginEmail, loginPassword) => {
     setError('');
     setSubmitting(true);
 
     try {
-      const endpoint =
-        mode === 'login' ? `${API_URL}/api/v1/auth/login` : `${API_URL}/api/v1/auth/register`;
-
-      const payload =
-        mode === 'login' ? { email, password } : { name, email, password, phone };
-
-      const res = await fetch(endpoint, {
+      const res = await fetch(`${API_URL}/api/v1/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({ email: loginEmail, password: loginPassword }),
       });
 
       const data = await res.json();
@@ -55,11 +48,43 @@ export default function LoginPage() {
     }
   };
 
-  const fillDemo = (demoEmail, demoPassword) => {
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (mode === 'login') {
+      await performLogin(email, password);
+      return;
+    }
+
+    setError('');
+    setSubmitting(true);
+
+    try {
+      const res = await fetch(`${API_URL}/api/v1/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, email, password, phone }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.message || 'Authentication failed.');
+        return;
+      }
+
+      login(data.user, data.token);
+      navigate(data.user.role === 'doctor' ? '/doctor' : '/book', { replace: true });
+    } catch {
+      setError('Unable to reach server. Please ensure the backend is running.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const demoLogin = async (demoEmail, demoPassword) => {
     setMode('login');
     setEmail(demoEmail);
     setPassword(demoPassword);
-    setError('');
+    await performLogin(demoEmail, demoPassword);
   };
 
   return (
@@ -168,21 +193,23 @@ export default function LoginPage() {
         </form>
 
         <div className="demo-box">
-          <strong>Seeded Demo Accounts:</strong>
+          <strong>One-Click Demo Login (Seeded Accounts):</strong>
           <div className="demo-actions">
             <button
               type="button"
               className="btn btn-outline btn-sm"
-              onClick={() => fillDemo('patient@medislot.com', 'Patient@123')}
+              disabled={submitting}
+              onClick={() => demoLogin('patient@medislot.com', 'Patient@123')}
             >
-              Fill Patient Demo
+              Demo Patient Login
             </button>
             <button
               type="button"
               className="btn btn-outline btn-sm"
-              onClick={() => fillDemo('doctor@medislot.com', 'Doctor@123')}
+              disabled={submitting}
+              onClick={() => demoLogin('doctor@medislot.com', 'Doctor@123')}
             >
-              Fill Doctor Demo
+              Demo Doctor Login
             </button>
           </div>
         </div>
