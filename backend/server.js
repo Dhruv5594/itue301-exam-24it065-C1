@@ -2,6 +2,7 @@ require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const connectDB = require('./config/db');
+const { initMemoryStore } = require('./utils/memoryStore');
 const requestLogger = require('./middleware/requestLogger');
 const errorHandler = require('./middleware/errorHandler');
 const registerReminderListener = require('./listeners/reminderListener');
@@ -51,7 +52,17 @@ connectDB()
       console.log(`MediSlot backend server running on http://localhost:${PORT}`);
     });
   })
-  .catch((err) => {
+  .catch(async (err) => {
+    if (process.env.ALLOW_MEMORY_FALLBACK === 'true') {
+      console.warn(
+        `[WARN] MongoDB unavailable (${err.message}). Starting with in-memory demo store (data resets on restart).`
+      );
+      await initMemoryStore();
+      app.listen(PORT, () => {
+        console.log(`MediSlot backend server running on http://localhost:${PORT} (in-memory mode)`);
+      });
+      return;
+    }
     console.error('Failed to connect to MongoDB:', err.message);
     process.exit(1);
   });

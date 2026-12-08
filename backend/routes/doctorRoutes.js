@@ -1,6 +1,7 @@
 const express = require('express');
 const Doctor = require('../models/Doctor');
 const cache = require('../utils/cache');
+const { store } = require('../utils/memoryStore');
 const authGuard = require('../middleware/authGuard');
 const authorize = require('../middleware/authorize');
 
@@ -20,7 +21,10 @@ router.get('/', async (req, res, next) => {
       });
     }
 
-    const doctors = await Doctor.find().sort({ createdAt: 1 }).lean();
+    const doctors = store.enabled
+      ? store.doctors.map((d) => ({ ...d }))
+      : await Doctor.find().sort({ createdAt: 1 }).lean();
+
     cache.set(DOCTORS_CACHE_KEY, doctors, 60);
     res.set('X-Cache', 'MISS');
 
@@ -58,16 +62,32 @@ router.patch('/:id', authGuard, authorize('doctor', 'admin'), async (req, res, n
       });
     }
 
-    const doctor = await Doctor.findByIdAndUpdate(req.params.id, updates, {
-      new: true,
-      runValidators: true,
-    });
-
-    if (!doctor) {
-      return res.status(404).json({
-        success: false,
-        message: 'Doctor not found.',
+    let doctor;
+    if (store.enabled) {
+      const idx = store.doctors.findIndex((d) => d._id === req.params.id);
+      if (idx === -1) {
+        return res.status(404).json({
+          success: false,
+          message: 'Doctor not found.',
+        });
+      }
+      store.doctors[idx] = {
+        ...store.doctors[idx],
+        ...updates,
+        updatedAt: new Date().toISOString(),
+      };
+      doctor = { ...store.doctors[idx] };
+    } else {
+      doctor = await Doctor.findByIdAndUpdate(req.params.id, updates, {
+        new: true,
+        runValidators: true,
       });
+      if (!doctor) {
+        return res.status(404).json({
+          success: false,
+          message: 'Doctor not found.',
+        });
+      }
     }
 
     cache.del(DOCTORS_CACHE_KEY);

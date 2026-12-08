@@ -2,6 +2,7 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const { store, newObjectId } = require('../utils/memoryStore');
 
 const router = express.Router();
 
@@ -37,6 +38,47 @@ router.post('/register', async (req, res, next) => {
     }
 
     const normalizedEmail = String(email).toLowerCase().trim();
+    const trimmedName = String(name).trim();
+    const trimmedPhone = String(phone).trim();
+
+    if (store.enabled) {
+      const existing = store.users.find((u) => u.email === normalizedEmail);
+      if (existing) {
+        return res.status(409).json({
+          success: false,
+          message: 'Email is already registered.',
+        });
+      }
+
+      const hashedPassword = await bcrypt.hash(password, 10);
+      const now = new Date().toISOString();
+      const user = {
+        _id: newObjectId(),
+        name: trimmedName,
+        email: normalizedEmail,
+        password: hashedPassword,
+        phone: trimmedPhone,
+        role: 'patient',
+        createdAt: now,
+        updatedAt: now,
+      };
+      store.users.push(user);
+      const token = signToken(user);
+
+      return res.status(201).json({
+        success: true,
+        message: 'Registration successful.',
+        token,
+        user: {
+          id: user._id,
+          name: user.name,
+          email: user.email,
+          phone: user.phone,
+          role: user.role,
+        },
+      });
+    }
+
     const existing = await User.findOne({ email: normalizedEmail });
     if (existing) {
       return res.status(409).json({
@@ -49,10 +91,10 @@ router.post('/register', async (req, res, next) => {
 
     // Role is strictly forced to 'patient' regardless of client payload
     const user = await User.create({
-      name: String(name).trim(),
+      name: trimmedName,
       email: normalizedEmail,
       password: hashedPassword,
-      phone: String(phone).trim(),
+      phone: trimmedPhone,
       role: 'patient',
     });
 
@@ -87,9 +129,10 @@ router.post('/login', async (req, res, next) => {
       });
     }
 
-    const user = await User.findOne({ email: String(email).toLowerCase().trim() }).select(
-      '+password'
-    );
+    const normalizedEmail = String(email).toLowerCase().trim();
+    const user = store.enabled
+      ? store.users.find((u) => u.email === normalizedEmail)
+      : await User.findOne({ email: normalizedEmail }).select('+password');
 
     if (!user) {
       return res.status(401).json({
