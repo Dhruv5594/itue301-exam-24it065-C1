@@ -45,9 +45,9 @@ router.post('/', authGuard, validateAppointment, async (req, res, next) => {
       : await Doctor.findById(doctorId);
 
     if (!doctor) {
-      return res.status(404).json({
+      return res.status(400).json({
         success: false,
-        message: 'Selected doctor not found.',
+        message: 'Selected doctor does not exist.',
       });
     }
 
@@ -57,6 +57,8 @@ router.post('/', authGuard, validateAppointment, async (req, res, next) => {
         message: 'Selected doctor is currently unavailable for booking.',
       });
     }
+
+    const utcMidnightDate = new Date(`${date}T00:00:00.000Z`);
 
     const existingSlot = store.enabled
       ? store.appointments.find(
@@ -68,7 +70,7 @@ router.post('/', authGuard, validateAppointment, async (req, res, next) => {
         )
       : await Appointment.findOne({
           doctorId,
-          date,
+          date: utcMidnightDate,
           timeSlot,
           status: { $ne: 'cancelled' },
         });
@@ -112,7 +114,7 @@ router.post('/', authGuard, validateAppointment, async (req, res, next) => {
         appointmentNo,
         patientId: req.user.id,
         doctorId,
-        date,
+        date: utcMidnightDate,
         timeSlot,
         visitType,
         fee: calculatedFee,

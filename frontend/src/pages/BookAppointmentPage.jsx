@@ -111,7 +111,7 @@ export default function BookAppointmentPage() {
         <div className="alert alert-success">
           <strong>Appointment Confirmed!</strong> Reference Number:{' '}
           <code>{bookedInfo.appointmentNo}</code> — {bookedInfo.doctorId?.name} on{' '}
-          {bookedInfo.date} at {bookedInfo.timeSlot} (Fee: ₹{bookedInfo.fee})
+          {String(bookedInfo.date).slice(0, 10)} at {bookedInfo.timeSlot} (Fee: ₹{bookedInfo.fee})
         </div>
       )}
 
@@ -232,7 +232,7 @@ export default function BookAppointmentPage() {
             </div>
 
             <div className="fee-summary">
-              <span>Payable Consultation Fee</span>
+              <span>Payable fee:</span>
               <span className="fee-amount">₹{payableFee}</span>
             </div>
 

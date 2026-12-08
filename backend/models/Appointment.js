@@ -29,7 +29,7 @@ const appointmentSchema = new mongoose.Schema(
       required: [true, 'Doctor ID is required'],
     },
     date: {
-      type: String,
+      type: Date,
       required: [true, 'Appointment date is required'],
     },
     timeSlot: {
@@ -47,6 +47,7 @@ const appointmentSchema = new mongoose.Schema(
         values: ['in-person', 'video'],
         message: 'Visit type must be in-person or video',
       },
+      default: 'in-person',
     },
     fee: {
       type: Number,
